@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# Usage: template [-f] <type> output_filename
+# Copies templates/t.<type> from this repo, e.g. `template tex notes.tex`.
+
+templates="$(cd "$(dirname "$0")/../templates" && pwd)"
+force=0
+
+# Parse -f flag
+if [[ $1 == "-f" ]]; then
+  force=1
+  shift
+fi
+
+if [[ $# -ne 2 ]]; then
+  echo "Usage: $(basename "$0") [-f] <type> output_filename"
+  echo "Types: $(cd "$templates" && ls t.* | sed 's/^t\.//' | tr '\n' ' ')"
+  exit 1
+fi
+
+type="$1"
+outfile="$2"
+template="$templates/t.$type"
+
+if [[ ! -f "$template" ]]; then
+  echo "Error: template $template not found."
+  exit 1
+fi
+
+if [[ -e "$outfile" && $force -ne 1 ]]; then
+  echo "Error: $outfile already exists. Use -f to overwrite."
+  exit 1
+fi
+
+cp "$template" "$outfile"
+echo "Created $outfile from $template"

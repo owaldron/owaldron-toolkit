@@ -1,0 +1,153 @@
+# ~/.zshrc — symlinked from owaldron-toolkit/shell/zshrc. Edit the repo copy.
+#
+# Sections run in order; some depend on earlier ones (Homebrew before Oh My Zsh,
+# nvm after compinit). Machine-specific settings and secrets go in ~/.zshrc.local.
+
+# Repo root, found by resolving this file's symlink, so the repo can live anywhere.
+export TOOLKIT="${${(%):-%x}:A:h:h}"
+
+
+#================================ PATH ================================#
+
+typeset -U path   # keep PATH free of duplicates
+path=("$TOOLKIT/bin" "$HOME/.local/bin" /usr/local/bin $path)
+
+
+#=============================== macOS ================================#
+
+if [[ $OSTYPE == darwin* ]]; then
+  # Put Homebrew ahead of /usr/local/bin so `python3` etc. resolve to Homebrew
+  [[ -x /opt/homebrew/bin/brew ]] && eval "$(/opt/homebrew/bin/brew shellenv)"
+
+  if [[ -n $HOMEBREW_PREFIX ]]; then
+    path=("$HOMEBREW_PREFIX/opt/llvm/bin" $path)
+
+    # CMake 3 alongside the default CMake 4
+    alias cmake3="$HOMEBREW_PREFIX/opt/cmake3/bin/cmake"
+    alias ctest3="$HOMEBREW_PREFIX/opt/cmake3/bin/ctest"
+  fi
+
+  alias zshconfig="mate ~/.zshrc"
+  alias ohmyzsh="mate ~/.oh-my-zsh"
+  alias flushdns="sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder"
+fi
+
+
+#=============================== Linux ================================#
+
+if [[ $OSTYPE == linux* ]]; then
+  # Homebrew on Linux, if installed
+  for _brew in /home/linuxbrew/.linuxbrew/bin/brew "$HOME/.linuxbrew/bin/brew"; do
+    if [[ -x $_brew ]]; then eval "$("$_brew" shellenv)"; break; fi
+  done
+  unset _brew
+
+  (( $+commands[resolvectl] )) && alias flushdns="sudo resolvectl flush-caches"
+fi
+
+
+#============================= Oh My Zsh ==============================#
+
+export ZSH="$HOME/.oh-my-zsh"
+
+if [[ -d $ZSH ]]; then
+  ZSH_THEME="robbyrussell"
+
+  plugins=(git)
+  (( $+commands[fzf] )) && plugins+=(fzf)
+  # Third-party plugins: enabled only if cloned into $ZSH_CUSTOM/plugins (see README).
+  # zsh-syntax-highlighting must stay last.
+  for _p in zsh-autosuggestions zsh-syntax-highlighting; do
+    [[ -d ${ZSH_CUSTOM:-$ZSH/custom}/plugins/$_p ]] && plugins+=($_p)
+  done
+  unset _p
+
+  source "$ZSH/oh-my-zsh.sh"
+else
+  autoload -Uz compinit && compinit
+fi
+
+# fzf ≥ 0.48 ships its own zsh integration; older versions print nothing here.
+(( $+commands[fzf] )) && source <(fzf --zsh 2>/dev/null)
+
+
+#========================== Env and aliases ===========================#
+
+export AWS_REGION="us-east-2"
+
+alias apply-zshconfig="source ~/.zshrc"
+alias gcompile="g++ -g -O0 -fPIC -std=c++17 -Wall -Wextra -pedantic-errors -Wno-unused-parameter"
+
+
+#================================ nvm =================================#
+
+# From Homebrew (macOS) or a ~/.nvm git install (Linux)
+export NVM_DIR="$HOME/.nvm"
+for _d in "${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/opt/nvm}" "$NVM_DIR"; do
+  [[ -n $_d && -s $_d/nvm.sh ]] || continue
+  source "$_d/nvm.sh"
+  if   [[ -s $_d/etc/bash_completion.d/nvm ]]; then source "$_d/etc/bash_completion.d/nvm"
+  elif [[ -s $_d/bash_completion ]];           then source "$_d/bash_completion"
+  fi
+  break
+done
+unset _d
+
+
+#================================ venv ================================#
+
+# Manage uv virtualenvs under ~/.venvs (sourced so `activate` affects this shell)
+source "$TOOLKIT/shell/venv.sh"
+
+
+#=============================== liboqs ===============================#
+
+# Only on machines with the worktree directory
+if [[ -d $HOME/Code/Crypto/liboqs-wts ]]; then
+  export LIBOQS_WT_DIR="$HOME/Code/Crypto/liboqs-wts"
+  export LIBOQS_DIR="$LIBOQS_WT_DIR/main"        # default until oqsinit is run
+  export LIBOQS_BUILD_DIR="$LIBOQS_DIR/build"
+
+  # Point LIBOQS_DIR at a worktree: the current one, or by name (`oqsinit ci/mqom-common-code`)
+  oqsinit() {
+    local root
+    if [[ -n $1 ]]; then
+      root="$LIBOQS_WT_DIR/$1"
+    else
+      root=$(git rev-parse --show-toplevel 2>/dev/null)
+    fi
+    if [[ ! -f $root/scripts/format_code.sh ]]; then
+      echo "oqsinit: '${root:-$PWD}' is not a liboqs checkout" >&2
+      return 1
+    fi
+    export LIBOQS_DIR=$root
+    export LIBOQS_BUILD_DIR=$root/build
+    echo "LIBOQS_DIR=$LIBOQS_DIR"
+  }
+  _oqs_worktrees() { _path_files -W "$LIBOQS_WT_DIR" -/ }
+  (( $+functions[compdef] )) && compdef _oqs_worktrees oqsinit
+
+  # A new shell opened inside a worktree targets that worktree
+  if [[ $PWD == $LIBOQS_WT_DIR/* ]]; then
+    oqsinit >/dev/null 2>&1
+  fi
+
+  oqsmkbuild() { cmake -B "$LIBOQS_BUILD_DIR" -S "$LIBOQS_DIR" -GNinja -DCMAKE_C_COMPILER_LAUNCHER=ccache; }
+
+  cdoqs()   { cd "$LIBOQS_DIR"; }
+  oqslint() { "$LIBOQS_DIR/scripts/format_code.sh" "$@"; }
+  nb()      { ninja -C "$LIBOQS_BUILD_DIR" "$@"; }
+  cfu()     { venv activate liboqs_cfu && ( cd "$LIBOQS_DIR/scripts/copy_from_upstream" && python copy_from_upstream.py "$@" ); }
+
+  # tests/helpers.py finds the build dir by the relative path "build", so run pytest from the repo root
+  _oqs_pytest() { venv activate liboqs_pytest && ( cd "$LIBOQS_DIR" && python -m pytest "$@" -v ); }
+  kts()       { _oqs_pytest tests/test_kat.py     -k test_sig "$@"; }
+  kta()       { _oqs_pytest tests/test_kat_all.py -k test_sig "$@"; }
+  kts-sdith() { _oqs_pytest tests/test_kat.py     -k "test_sig and SDitH3" "$@"; }
+  kta-sdith() { _oqs_pytest tests/test_kat_all.py -k "test_sig and SDitH3" "$@"; }
+fi
+
+
+#=========================== Machine-local ============================#
+
+[[ -f "${ZDOTDIR:-$HOME}/.zshrc.local" ]] && source "${ZDOTDIR:-$HOME}/.zshrc.local"

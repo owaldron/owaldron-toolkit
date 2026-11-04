@@ -1,0 +1,13 @@
+# Debian/Ubuntu packages the toolkit expects.
+# Install with: sudo apt install $(grep -v '^#' packages/apt.txt)
+# Not in apt: uv (curl -LsSf https://astral.sh/uv/install.sh | sh) and
+# nvm (see https://github.com/nvm-sh/nvm#installing-and-updating).
+zsh
+git
+fzf
+gh
+tmux
+cmake
+ninja-build
+ccache
+clang

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Global hook: add Assisted-by and Signed-off-by trailers to every commit, idempotently.
+COMMIT_MSG_FILE="$1"
+
+ab="Assisted-by: Claude:claude-opus-5.5"
+sob="Signed-off-by: $(git config user.name) <$(git config user.email)>"
+
+has_ab=0; has_sob=0
+grep -qxF "$ab" "$COMMIT_MSG_FILE" && has_ab=1
+grep -qxF "$sob" "$COMMIT_MSG_FILE" && has_sob=1
+
+if [ "$has_sob" -eq 0 ]; then
+    if [ "$has_ab" -eq 0 ]; then
+        git interpret-trailers --in-place --trailer "$ab" --trailer "$sob" "$COMMIT_MSG_FILE"
+    else
+        git interpret-trailers --in-place --trailer "$sob" "$COMMIT_MSG_FILE"
+    fi
+elif [ "$has_ab" -eq 0 ]; then
+    # Signoff already present (e.g. `git commit -s`); insert Assisted-by right before it.
+    tmp="$COMMIT_MSG_FILE.tmp.$$"
+    awk -v ab="$ab" -v sob="$sob" '!done && $0 == sob { print ab; done = 1 } { print }' \
+        "$COMMIT_MSG_FILE" > "$tmp" && mv "$tmp" "$COMMIT_MSG_FILE"
+fi

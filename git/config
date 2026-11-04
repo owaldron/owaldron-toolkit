@@ -1,0 +1,29 @@
+# Global git config — symlinked to ~/.config/git/config from owaldron-toolkit.
+# `git config --global` writes here (through the symlink), so changes show up as repo diffs.
+# For settings that should stay on one machine, use:
+#   git config --file ~/.config/git/config.local <key> <value>
+
+[user]
+	name = Owen Waldron
+	email = owen.waldron@uwaterloo.ca
+[core]
+	editor = code --wait
+	hooksPath = ~/.config/git/hooks
+[format]
+	signoff = true
+[filter "lfs"]
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+	required = true
+	clean = git-lfs clean -- %f
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
+
+# Machine-specific overrides (email, editor, signing key). Not tracked. Keep this last
+# so it wins; git skips it silently if the file doesn't exist.
+[include]
+	path = ~/.config/git/config.local

@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# mkbanner — print a centered comment banner for C, Python or TeX
+#
+# Usage: mkbanner LANG "Header name" [width] [fill-char]
+#   LANG      c, py or tex (file extensions like h, sty, cls also work)
+#   width     total line width (default 80; 79 for Python, per PEP 8)
+#   fill-char character for the rules, default '='
+#
+# Symlink it as cbanner, pybanner or texbanner to leave out LANG.
+# At a terminal, the banner is also copied to the clipboard.
+
+prog=${0##*/}
+
+usage() {
+    if [ -n "$from_name" ]; then
+        echo "usage: $prog \"header name\" [width] [fill-char]" >&2
+    else
+        echo "usage: $prog LANG \"header name\" [width] [fill-char]" >&2
+        echo "       LANG is one of: c, py, tex" >&2
+    fi
+    exit 1
+}
+
+# Language from the command name (symlinks), otherwise from the first argument
+from_name=1
+case ${prog%.sh} in
+    cbanner)   lang=c ;;
+    pybanner)  lang=py ;;
+    texbanner) lang=tex ;;
+    *)         lang=$1; shift; from_name= ;;
+esac
+
+case $lang in
+    c|h|cpp|hpp)       open='/* ' close=' */' width=80 ;;
+    py|python)         open='# '  close=' #'  width=79 ;;
+    tex|latex|sty|cls) open='% '  close=' %'  width=80 ;;
+    *)                 usage ;;
+esac
+
+[ -n "$1" ] || usage
+title=$1
+width=${2:-$width}
+fill=${3:-=}
+
+case $width in
+    ''|*[!0-9]*) echo "$prog: width must be a number" >&2; exit 1 ;;
+esac
+
+inner=$(( width - ${#open} - ${#close} ))
+len=${#title}
+
+if [ "$len" -gt "$inner" ]; then
+    echo "$prog: title is too long for width $width" >&2
+    exit 1
+fi
+
+left=$(( (inner - len) / 2 ))
+right=$(( inner - len - left ))
+rule=$(printf '%*s' "$inner" '' | tr ' ' "$fill")
+
+banner=$(
+    printf '%s%s%s\n' "$open" "$rule" "$close"
+    printf '%s%*s%s%*s%s\n' "$open" "$left" '' "$title" "$right" '' "$close"
+    printf '%s%s%s\n' "$open" "$rule" "$close"
+)
+printf '%s\n' "$banner"
+
+# When run at a terminal, also copy the banner to the clipboard.
+# Skipped when output is piped or redirected (e.g. Vim's :r !mkbanner c "...").
+[ -t 1 ] || exit 0
+
+if   command -v pbcopy   >/dev/null; then copy=(pbcopy)                     # macOS
+elif [ -n "$WAYLAND_DISPLAY" ] && command -v wl-copy >/dev/null
+                                     then copy=(wl-copy)                    # Wayland
+elif command -v xclip    >/dev/null; then copy=(xclip -selection clipboard) # X11
+elif command -v xsel     >/dev/null; then copy=(xsel --clipboard --input)   # X11
+elif command -v clip.exe >/dev/null; then copy=(clip.exe)                   # WSL
+fi
+
+if [ -z "${copy[*]}" ]; then
+    echo "(no clipboard tool found: install xclip, xsel or wl-clipboard)" >&2
+elif printf '%s\n' "$banner" | "${copy[@]}" >/dev/null 2>&1; then
+    echo "(copied to clipboard)" >&2
+else
+    echo "(couldn't copy to clipboard with ${copy[0]})" >&2
+fi

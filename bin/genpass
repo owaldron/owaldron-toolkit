@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+L=${1:-24}   # password length (default 24)
+CHARS='A-Za-z0-9@%_+=:,.?/'
+
+# Try openssl for good entropy, fallback to /dev/urandom
+if command -v openssl >/dev/null 2>&1; then
+  openssl rand -base64 48 | tr -dc "$CHARS" | head -c "$L"
+else
+  tr -dc "$CHARS" </dev/urandom | head -c "$L"
+fi
+echo
+

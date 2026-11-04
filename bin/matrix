@@ -1,0 +1,195 @@
+#!/bin/bash
+
+# NumPy-LaTeX Matrix Converter
+# Converts between Python NumPy arrays and LaTeX bmatrix format
+
+show_help() {
+    cat << EOF
+Usage: $0 [OPTIONS]
+
+Convert between NumPy arrays and LaTeX bmatrix format.
+
+OPTIONS:
+    -h, --help          Show this help message
+    -n, --numpy TEXT    Convert LaTeX bmatrix to NumPy array
+    -l, --latex TEXT    Convert NumPy array to LaTeX bmatrix
+    -f, --file FILE     Read input from file
+    -o, --output FILE   Write output to file (default: stdout)
+
+EXAMPLES:
+    # Convert LaTeX to NumPy
+    $0 -n '\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \end{bmatrix}'
+    
+    # Convert NumPy to LaTeX
+    $0 -l 'np.array([[1,2],[3,4]])'
+    
+    # Convert from file
+    $0 -n -f matrix.tex
+    
+    # Save to file
+    $0 -l 'np.array([[1,2]])' -o output.tex
+
+EOF
+}
+
+# Convert LaTeX bmatrix to NumPy array
+latex_to_numpy() {
+    local input="$1"
+    
+    # Extract content between \begin{bmatrix} and \end{bmatrix}
+    content=$(echo "$input" | sed -n '/\\begin{bmatrix}/,/\\end{bmatrix}/p' | \
+              sed '1d;$d' | tr -d '\n')
+    
+    # Remove extra whitespace
+    content=$(echo "$content" | sed 's/[[:space:]]\+/ /g' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+    
+    # Convert LaTeX format to Python
+    # Replace \\ with ],[
+    content=$(echo "$content" | sed 's/[[:space:]]*\\\\[[:space:]]*/],[/g')
+    # Replace & with ,
+    content=$(echo "$content" | sed 's/[[:space:]]*&[[:space:]]*/,/g')
+    
+    echo "np.array([[$content]])"
+}
+
+# Convert NumPy array to LaTeX bmatrix
+numpy_to_latex() {
+    local input="$1"
+    
+    # Remove all newlines and collapse whitespace
+    input=$(echo "$input" | tr '\n' ' ' | tr -s ' ')
+    
+    # Extract content between [[ and ]]
+    content=$(echo "$input" | sed 's/.*\[\[\s*\(.*\)\s*\]\].*/\1/')
+    
+    # Remove all spaces to normalize
+    content=$(echo "$content" | tr -d ' ')
+    
+    echo '\begin{bmatrix}'
+    
+    # Split by "],["  and process each row
+    first_row=true
+    while IFS= read -r row; do
+        # Remove leading/trailing brackets
+        row=$(echo "$row" | sed 's/^\[//;s/\]$//')
+        
+        # Skip empty rows
+        if [[ -z "$row" ]]; then
+            continue
+        fi
+        
+        # Replace commas with " & "
+        row=$(echo "$row" | sed 's/,/ \& /g')
+        
+        if [[ "$first_row" == true ]]; then
+            echo -n "    $row"
+            first_row=false
+        else
+            echo " \\\\"
+            echo -n "    $row"
+        fi
+    done < <(echo "$content" | sed 's/\],\[/\n/g')
+    
+    echo
+    echo '\end{bmatrix}'
+}
+
+# Main script logic
+mode=""
+input_text=""
+input_file=""
+output_file=""
+
+# Parse arguments
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -h|--help)
+            show_help
+            exit 0
+            ;;
+        -n|--numpy)
+            mode="numpy"
+            if [[ -n "$2" && "$2" != -* ]]; then
+                input_text="$2"
+                shift
+            fi
+            shift
+            ;;
+        -l|--latex)
+            mode="latex"
+            if [[ -n "$2" && "$2" != -* ]]; then
+                input_text="$2"
+                shift
+            fi
+            shift
+            ;;
+        -f|--file)
+            input_file="$2"
+            shift 2
+            ;;
+        -o|--output)
+            output_file="$2"
+            shift 2
+            ;;
+        *)
+            echo "Unknown option: $1"
+            show_help
+            exit 1
+            ;;
+    esac
+done
+
+# Read from file if specified
+if [[ -n "$input_file" ]]; then
+    if [[ ! -f "$input_file" ]]; then
+        echo "Error: File '$input_file' not found" >&2
+        exit 1
+    fi
+    input_text=$(cat "$input_file")
+fi
+
+# Read from stdin if no input provided yet
+if [[ -z "$input_text" ]]; then
+    if [[ ! -t 0 ]]; then
+        # Non-interactive stdin (piped or redirected)
+        input_text=$(cat)
+    else
+        # Interactive stdin - prompt user
+        if [[ "$mode" == "numpy" ]]; then
+            echo "Paste LaTeX bmatrix (press Ctrl+D when done):" >&2
+        elif [[ "$mode" == "latex" ]]; then
+            echo "Paste NumPy array (press Ctrl+D when done):" >&2
+        else
+            echo "Error: Must specify -n/--numpy or -l/--latex" >&2
+            show_help
+            exit 1
+        fi
+        input_text=$(cat)
+    fi
+fi
+
+# Check if we have input
+if [[ -z "$input_text" ]]; then
+    echo "Error: No input provided" >&2
+    show_help
+    exit 1
+fi
+
+# Perform conversion
+if [[ "$mode" == "numpy" ]]; then
+    result=$(latex_to_numpy "$input_text")
+elif [[ "$mode" == "latex" ]]; then
+    result=$(numpy_to_latex "$input_text")
+else
+    echo "Error: Must specify -n/--numpy or -l/--latex" >&2
+    show_help
+    exit 1
+fi
+
+# Output result
+if [[ -n "$output_file" ]]; then
+    echo "$result" > "$output_file"
+    echo "Output written to $output_file"
+else
+    echo "$result"
+fi

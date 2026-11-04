@@ -1,0 +1,22 @@
+.DS_Store
+
+# Machine-local overrides belong next to their targets, never in the repo
+*.local
+
+# Safety net: secrets and machine state must never be committed
+.env
+*.pem
+*.key
+id_*
+hosts.yml
+.netrc
+.claude.json
+
+# LaTeX build output from previewing templates
+templates/*.aux
+templates/*.fdb_latexmk
+templates/*.fls
+templates/*.log
+templates/*.out
+templates/*.pdf
+templates/*.synctex.gz

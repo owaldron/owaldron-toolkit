@@ -1,0 +1,15 @@
+# macOS packages the toolkit expects. Install with: brew bundle --file packages/Brewfile
+
+brew "fzf"
+brew "uv"
+brew "gh"
+brew "tmux"
+
+# C/C++ toolchain (liboqs work)
+brew "cmake"
+brew "cmake3"
+brew "ninja"
+brew "ccache"
+brew "llvm"
+
+brew "nvm"
