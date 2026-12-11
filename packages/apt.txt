@@ -2,11 +2,16 @@
 # Install with: sudo apt install $(grep -v '^#' packages/apt.txt)
 # Not in apt: uv (curl -LsSf https://astral.sh/uv/install.sh | sh) and
 # nvm (see https://github.com/nvm-sh/nvm#installing-and-updating).
+# Neovim: LazyVim needs >= 0.11, newer than most distro packages; use the release
+# tarball from https://github.com/neovim/neovim/releases or the neovim-ppa/unstable PPA.
+# fd installs as `fdfind`: ln -s $(which fdfind) ~/.local/bin/fd
 zsh
 git
 fzf
 gh
 tmux
+ripgrep
+fd-find
 cmake
 ninja-build
 ccache

@@ -77,7 +77,10 @@ export AWS_REGION="us-east-2"
 
 alias apply-zshconfig="source ~/.zshrc"
 alias gcompile="g++ -g -O0 -fPIC -std=c++17 -Wall -Wextra -pedantic-errors -Wno-unused-parameter"
+alias flash-kbd="qmk flash -kb crkbd -km owaldron"
 
+export EDITOR=nvim
+export VISUAL=nvim
 
 #================================ nvm =================================#
 
@@ -145,6 +148,7 @@ if [[ -d $HOME/Code/Crypto/liboqs-wts ]]; then
   kta()       { _oqs_pytest tests/test_kat_all.py -k test_sig "$@"; }
   kts-sdith() { _oqs_pytest tests/test_kat.py     -k "test_sig and SDitH3" "$@"; }
   kta-sdith() { _oqs_pytest tests/test_kat_all.py -k "test_sig and SDitH3" "$@"; }
+  oqs-basic() { _oqs_pytest tests/test_kat.py --suite basic "$@"; }
 fi
 
 

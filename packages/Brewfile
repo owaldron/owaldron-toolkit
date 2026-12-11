@@ -5,6 +5,12 @@ brew "uv"
 brew "gh"
 brew "tmux"
 
+# Neovim (LazyVim): rg and fd for pickers, lazygit for <leader>gg
+brew "neovim"
+brew "ripgrep"
+brew "fd"
+brew "lazygit"
+
 # C/C++ toolchain (liboqs work)
 brew "cmake"
 brew "cmake3"

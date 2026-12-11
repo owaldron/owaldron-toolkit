@@ -7,7 +7,7 @@
 	name = Owen Waldron
 	email = owen.waldron@uwaterloo.ca
 [core]
-	editor = code --wait
+	editor = nvim
 	hooksPath = ~/.config/git/hooks
 [format]
 	signoff = true

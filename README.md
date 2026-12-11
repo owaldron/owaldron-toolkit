@@ -22,6 +22,9 @@ in `~/.oh-my-zsh/custom/plugins/`. Then run `gh auth login`.
 
 - `bin/` is on `PATH` directly; new scripts need no reinstall. Skills and other dotfiles
   need a `./install.sh` run, and new dotfiles need a `link` line in it.
+- `nvim/` is a [LazyVim](https://lazyvim.github.io) config linked to `~/.config/nvim`.
+  Plugins install on first launch; `lazy-lock.json` pins their versions, so commit it
+  after `:Lazy update` and run `:Lazy restore` on other machines.
 - Per-machine settings go in untracked `~/.zshrc.local` and `~/.config/git/config.local`.
   Plain `git config --global` edits the tracked file, so use `--file ~/.config/git/config.local`.
 - Deleting a skill leaves a broken link: `rm ~/.claude/skills/<name>`.

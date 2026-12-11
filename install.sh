@@ -29,6 +29,7 @@ link tmux/tmux.conf    ~/.tmux.conf
 link git/config        ~/.config/git/config
 link git/ignore        ~/.config/git/ignore
 link git/hooks         ~/.config/git/hooks
+link nvim              ~/.config/nvim
 link claude/CLAUDE.md  ~/.claude/CLAUDE.md
 for skill in "$TOOLKIT"/claude/skills/*/; do
   link "claude/skills/$(basename "$skill")" ~/.claude/skills/"$(basename "$skill")"
